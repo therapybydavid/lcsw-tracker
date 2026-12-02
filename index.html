@@ -14,6 +14,14 @@
 <style>
 #login-screen{display:none;position:fixed;inset:0;background:var(--bg);z-index:1000;align-items:center;justify-content:center;}
 #login-screen.show{display:flex;}
+.login-link{display:block;width:100%;background:none;border:none;color:var(--text3);font-family:var(--sans);font-size:12px;margin-top:16px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.login-link:hover{color:var(--text)}
+.login-note{font-size:12px;color:var(--text3);margin-top:12px;text-align:center;line-height:1.5}
+.login-wait{font-size:13px;color:var(--text3);text-align:center;padding:8px 0}
+.sidebar-foot{padding:12px 20px 20px;border-top:1px solid var(--border)}
+.signout-btn{background:none;border:none;color:var(--text3);font-family:var(--sans);font-size:12px;cursor:pointer;padding:0}
+.signout-btn:hover{color:var(--red)}
+.year-select{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:3px 8px;color:var(--text);font-family:var(--sans);font-size:12px;outline:none;cursor:pointer;text-transform:none;letter-spacing:0;font-weight:500}
 .login-box{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:40px;width:360px;max-width:95vw;}
 .login-box h1{font-family:var(--serif);font-size:26px;font-weight:400;margin-bottom:6px;}
 .login-box p{font-size:13px;color:var(--text3);margin-bottom:28px;}
@@ -95,15 +103,25 @@
 </style>
 </head>
 <body>
-<div id="login-screen">
+<div id="login-screen" class="show">
   <div class="login-box">
     <h1>LCSW Tracker</h1>
     <p>David Robles — Private Access</p>
-    <div class="login-field">
-      <label>Access Code</label>
-      <input type="password" id="login-pin" placeholder="••••" inputmode="numeric" maxlength="6" autocomplete="off" style="font-size:22px;letter-spacing:6px;text-align:center;">
+    <div id="login-wait" class="login-wait">Checking sign-in…</div>
+    <form id="login-account" style="display:none;" onsubmit="event.preventDefault();doAccountLogin();">
+      <div class="login-field"><label for="login-email">Email</label><input type="email" id="login-email" autocomplete="username" autocapitalize="off" spellcheck="false"></div>
+      <div class="login-field"><label for="login-password">Password</label><input type="password" id="login-password" autocomplete="current-password"></div>
+      <button type="submit" class="login-btn" id="login-account-btn">Sign in</button>
+      <div class="login-note">You only sign in once on each device. After that it's just your code.</div>
+      <button type="button" class="login-link" onclick="sendReset()">Forgot your password? Email me a reset link</button>
+    </form>
+    <div id="login-pin-wrap" style="display:none;">
+      <div class="login-field">
+        <label for="login-pin">Access Code</label>
+        <input type="password" id="login-pin" placeholder="••••" inputmode="numeric" maxlength="6" autocomplete="off" style="font-size:22px;letter-spacing:6px;text-align:center;">
+      </div>
+      <button class="login-btn" onclick="doLogin()">Enter</button>
     </div>
-    <button class="login-btn" onclick="doLogin()">Enter</button>
     <div class="login-error" id="login-error"></div>
   </div>
 </div>
@@ -141,6 +159,7 @@
     <div class="nav-section">Local</div>
     <a class="nav-item" href="http://localhost:8085/index.html" target="_blank" style="text-decoration:none;"><span class="icon">🗂</span> Case Hub</a>
   </nav>
+  <div class="sidebar-foot"><button class="signout-btn" onclick="signOutTracker()">Sign out of this device</button></div>
 </aside>
 <main class="main">
 <div id="page-dashboard" class="page active">
@@ -154,9 +173,9 @@
     <div class="stat-box"><div class="label">This Month Sessions</div><div class="value" id="d-month-sessions" style="color:var(--accent)">0</div><div class="sub" id="d-month-label">—</div></div>
     <div class="stat-box"><div class="label">This Month Income</div><div class="value" id="d-month-income" style="color:var(--green)">$0</div><div class="sub">billed this month</div></div>
   </div>
-  <div class="card"><div class="card-title">Monthly Income — 2026</div><div style="margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--border);"><div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);font-weight:500;margin-bottom:12px;">Income Progression</div><div style="position:relative;height:160px;"><canvas id="monthly-income-chart"></canvas></div></div><div class="table-wrap"><table><thead><tr><th>Month</th><th>In-Person</th><th>Virtual</th><th>Sessions</th><th>Income</th></tr></thead><tbody id="d-monthly-body"></tbody></table></div></div>
+  <div class="card"><div class="card-title" style="display:flex;align-items:center;gap:6px;">Monthly Income — <span id="dash-year-pick"></span></div><div style="margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--border);"><div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);font-weight:500;margin-bottom:12px;">Income Progression</div><div style="position:relative;height:160px;"><canvas id="monthly-income-chart"></canvas></div></div><div class="table-wrap"><table><thead><tr><th>Month</th><th>In-Person</th><th>Virtual</th><th>Sessions</th><th>Income</th></tr></thead><tbody id="d-monthly-body"></tbody></table></div></div>
   <div class="card" style="margin-bottom:18px;"><div class="card-title">Session Stats</div><div style="display:grid;grid-template-columns:1fr;gap:8px;" id="stats-boxes"></div><div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border);"><div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);font-weight:500;margin-bottom:10px;">Sessions &amp; Income — Past 12 Weeks</div><div style="position:relative;height:220px;"><canvas id="weekly-sessions-chart"></canvas></div></div></div>
-  <div class="card" style="margin-bottom:18px;"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;"><div class="card-title" style="margin:0;">Sessions by Agency</div><select id="agency-month-select" onchange="setAgencyView(this.value)" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:5px 10px;color:var(--text);font-family:var(--sans);font-size:12px;outline:none;cursor:pointer;"><option value="2026-01">January 2026</option><option value="2026-02">February 2026</option><option value="2026-03">March 2026</option><option value="2026-04">April 2026</option><option value="2026-05">May 2026</option><option value="2026-06">June 2026</option><option value="2026-07">July 2026</option><option value="2026-08">August 2026</option><option value="2026-09">September 2026</option><option value="2026-10">October 2026</option><option value="2026-11">November 2026</option><option value="2026-12">December 2026</option><option value="all">All Time</option></select></div><div style="display:flex;gap:24px;align-items:center;flex-wrap:wrap;"><div style="position:relative;width:180px;height:180px;flex-shrink:0;"><canvas id="agency-chart"></canvas></div><div id="agency-legend" style="flex:1;min-width:160px;"></div></div></div>
+  <div class="card" style="margin-bottom:18px;"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;"><div class="card-title" style="margin:0;">Sessions by Agency</div><select id="agency-month-select" onchange="setAgencyView(this.value)" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:5px 10px;color:var(--text);font-family:var(--sans);font-size:12px;outline:none;cursor:pointer;"><option value="all">All Time</option></select></div><div style="display:flex;gap:24px;align-items:center;flex-wrap:wrap;"><div style="position:relative;width:180px;height:180px;flex-shrink:0;"><canvas id="agency-chart"></canvas></div><div id="agency-legend" style="flex:1;min-width:160px;"></div></div></div>
   <div class="card" style="margin-bottom:18px;"><div class="card-title">Caseload — Gender Breakdown</div><div id="gender-stats" style="display:flex;gap:24px;flex-wrap:wrap;"></div></div>
 </div>
 <div id="page-log-session" class="page">
@@ -202,7 +221,7 @@
   <div class="page-header"><h1>Invoices</h1><p>Generate agency invoices</p></div>
   <div class="tabs"><button class="tab active" onclick="switchInvoice('SMS',this)">Safe Mind Space</button></div>
   <div class="card">
-    <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:20px;"><div class="field"><label>Invoice Month</label><select id="inv-month" onchange="renderInvoice()"></select></div><div class="field"><label id="inv-start-label">Billing Start</label><input type="date" id="inv-start" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);font-family:var(--sans);font-size:13px;outline:none;cursor:pointer;"></div><div class="field"><label id="inv-due-label">Due Date</label><input type="date" id="inv-due" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);font-family:var(--sans);font-size:13px;outline:none;cursor:pointer;"></div><div><button class="btn btn-ghost" onclick="saveInvDates()">Save Dates</button></div><div><button class="btn btn-ghost" onclick="exportInvoiceXlsx()">⬇ Export Excel</button></div><div id="sms-pdf-wrap"><button class="btn btn-ghost" onclick="exportInvoicePdf()">⬇ Create PDF</button></div><div><button class="btn btn-ghost" id="sms-rate-btn" style="display:none;color:var(--green);" onclick="smsRateUpdate()">⬆ Update to $45</button></div></div>
+    <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:20px;"><div class="field"><label>Invoice Month</label><select id="inv-month" onchange="renderInvoice()"></select></div><div class="field"><label id="inv-start-label">Billing Start</label><input type="date" id="inv-start" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);font-family:var(--sans);font-size:13px;outline:none;cursor:pointer;"></div><div class="field"><label id="inv-due-label">Due Date</label><input type="date" id="inv-due" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);font-family:var(--sans);font-size:13px;outline:none;cursor:pointer;"></div><div><button class="btn btn-ghost" onclick="saveInvDates()">Save Dates</button></div><div><button class="btn btn-ghost" onclick="exportInvoiceXlsx()">⬇ Export Excel</button></div><div id="sms-pdf-wrap"><button class="btn btn-ghost" onclick="exportInvoicePdf()">⬇ Create PDF</button></div></div>
     <div class="invoice-header"><div><div style="display:flex;align-items:center;gap:10px;"><div class="invoice-title">Invoice</div><span id="inv-client-count" style="display:none;background:rgba(79,142,247,.15);color:var(--accent);font-family:var(--mono);font-size:12px;font-weight:600;padding:3px 9px;border-radius:6px;letter-spacing:.04em;"></span></div><div style="font-size:13px;color:var(--text2);margin-top:4px;">David Robles, LMSW</div></div><div style="text-align:right;"><div style="font-size:13px;color:var(--text2);" id="inv-agency-name">—</div><div style="font-size:12px;color:var(--text3);margin-top:3px;" id="inv-period">—</div><div class="invoice-total" id="inv-total">$0</div></div></div>
     <div class="table-wrap"><table id="inv-table"><thead id="inv-thead"></thead><tbody id="inv-tbody"></tbody></table></div>
     <div id="inv-empty" class="empty" style="display:none;"><div class="empty-icon">🧾</div>No sessions for this agency and month.</div>
@@ -218,7 +237,7 @@
   <div class="page-header"><h1>New Clients</h1><p>Clients grouped by the month of their first session</p></div>
   <div class="card" style="margin-bottom:18px;display:flex;align-items:baseline;gap:14px;">
     <span id="nc-ytd-count" style="font-family:var(--mono);font-size:42px;color:var(--accent);line-height:1;">0</span>
-    <span style="font-size:13px;color:var(--text2);"><span id="nc-ytd-year">2026</span> total number of new clients</span>
+    <span style="font-size:13px;color:var(--text2);"><span id="nc-year-pick"></span> total number of new clients</span>
   </div>
   <div class="card">
     <div id="nc-months"></div>
@@ -227,7 +246,7 @@
 </div>
 <div id="page-supervision" class="page">
   <div class="page-header"><h1>Supervision</h1><p>Tracking toward 100-hour requirement</p></div>
-  <div class="grid-2" style="margin-bottom:18px;"><div class="progress-card"><div class="progress-label">Hours Completed</div><div class="progress-nums"><span class="current" id="sup-hrs">0</span><span class="total">/ 100 hrs</span></div><div class="progress-bar"><div class="progress-fill" id="sup-bar" style="background:var(--green);width:0%"></div></div><div class="progress-pct" id="sup-pct">0.0% complete</div></div><div class="progress-card" style="border-color:rgba(56,201,142,.3);"><div class="progress-label">Total Cost</div><div class="progress-nums"><span class="current" id="sup-cost" style="color:var(--green);">$0</span></div><div style="font-size:11px;color:var(--text3);margin-top:6px;">spent on supervision in 2026</div></div></div>
+  <div class="grid-2" style="margin-bottom:18px;"><div class="progress-card"><div class="progress-label">Hours Completed</div><div class="progress-nums"><span class="current" id="sup-hrs">0</span><span class="total">/ 100 hrs</span></div><div class="progress-bar"><div class="progress-fill" id="sup-bar" style="background:var(--green);width:0%"></div></div><div class="progress-pct" id="sup-pct">0.0% complete</div></div><div class="progress-card" style="border-color:rgba(56,201,142,.3);"><div class="progress-label">Total Cost</div><div class="progress-nums"><span class="current" id="sup-cost" style="color:var(--green);">$0</span></div><div style="font-size:11px;color:var(--text3);margin-top:6px;">spent on supervision so far</div></div></div>
   <div class="card" style="margin-bottom:18px;"><div class="card-title">Log Supervision</div><div class="form-grid"><div class="field"><label>Date</label><input type="date" id="sup-date"></div><div class="field"><label>Type</label><select id="sup-type"><option value="Individual">Individual</option><option value="Group">Group</option></select></div><div class="field"><label>Hours</label><input type="number" id="sup-hours" value="2" min="0.5" step="0.5"></div><div class="field"><label>Cost ($)</label><div class="fee-wrap"><span class="dollar">$</span><input type="number" id="sup-cost-input" placeholder="0"></div></div></div><div class="btn-row"><button class="btn btn-primary" onclick="logSupervision()">Save</button></div></div>
   <div class="card"><div class="card-title">Supervision Log</div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Type</th><th>Hours</th><th>Cost</th><th></th></tr></thead><tbody id="sup-tbody"></tbody></table></div><div id="sup-empty" class="empty" style="display:none;"><div class="empty-icon">📚</div>No supervision logged yet.</div></div>
 </div>
@@ -235,7 +254,7 @@
   <div class="page-header"><h1>Client Sources</h1><p>Where your caseload comes from</p></div>
   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px;">
     <div class="stat-box"><div class="label">Total Active</div><div class="value" id="src-total" style="color:var(--text)">0</div><div class="sub">clients</div></div>
-    <div class="stat-box"><div class="label">Agency</div><div class="value" id="src-agency-count" style="color:var(--accent)">0</div><div class="sub">DC · SMS · Emora · MC</div></div>
+    <div class="stat-box"><div class="label">Agency</div><div class="value" id="src-agency-count" style="color:var(--accent)">0</div><div class="sub" id="src-agency-sub">agency clients</div></div>
     <div class="stat-box"><div class="label">Private Pay</div><div class="value" id="src-pp-count" style="color:var(--pink)">0</div><div class="sub">ME clients</div></div>
   </div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;">
@@ -263,13 +282,6 @@
     </div>
   </div>
 </div>
-<div id="page-statistics" class="page">
-  <div class="page-header"><h1>Statistics</h1><p>Practice analytics for 2026</p></div>
-  <div class="card" style="margin-bottom:18px;"><div class="card-title">Session Stats</div><div style="display:grid;grid-template-columns:1fr;gap:8px;" id="stats-boxes"></div><div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border);"><div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);font-weight:500;margin-bottom:10px;">Sessions &amp; Income — Past 12 Weeks</div><div style="position:relative;height:220px;"><canvas id="weekly-sessions-chart"></canvas></div></div></div>
-  <div class="card" style="margin-bottom:18px;"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;"><div class="card-title" style="margin:0;">Sessions by Agency</div><select id="agency-month-select" onchange="setAgencyView(this.value)" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:5px 10px;color:var(--text);font-family:var(--sans);font-size:12px;outline:none;cursor:pointer;"><option value="2026-01">January 2026</option><option value="2026-02">February 2026</option><option value="2026-03">March 2026</option><option value="2026-04">April 2026</option><option value="2026-05">May 2026</option><option value="2026-06">June 2026</option><option value="2026-07">July 2026</option><option value="2026-08">August 2026</option><option value="2026-09">September 2026</option><option value="2026-10">October 2026</option><option value="2026-11">November 2026</option><option value="2026-12">December 2026</option><option value="all">All Time</option></select></div><div style="display:flex;gap:24px;align-items:center;flex-wrap:wrap;"><div style="position:relative;width:180px;height:180px;flex-shrink:0;"><canvas id="agency-chart"></canvas></div><div id="agency-legend" style="flex:1;min-width:160px;"></div></div></div>
-  <div class="card" style="margin-bottom:18px;"><div class="card-title">Caseload — Gender Breakdown</div><div id="gender-stats" style="display:flex;gap:24px;flex-wrap:wrap;"></div></div>
-</div>
-
 <div id="page-private-pay" class="page">
   <div class="page-header"><h1>Private Pay</h1><p>Your independent income — ME clients only</p></div>
   <div class="card" style="margin-bottom:18px;">
@@ -277,7 +289,7 @@
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px;">
       <div class="stat-box"><div class="label">This Week</div><div class="value" id="pp-week-income" style="color:var(--green);">$0</div><div class="sub" id="pp-week-sessions">0 sessions</div></div>
       <div class="stat-box"><div class="label">This Month</div><div class="value" id="pp-month-income" style="color:var(--green);">$0</div><div class="sub" id="pp-month-sessions">0 sessions</div></div>
-      <div class="stat-box"><div class="label">YTD 2026</div><div class="value" id="pp-ytd-income" style="color:var(--green);">$0</div><div class="sub" id="pp-ytd-sessions">0 sessions</div></div>
+      <div class="stat-box"><div class="label">YTD <span id="pp-ytd-year"></span></div><div class="value" id="pp-ytd-income" style="color:var(--green);">$0</div><div class="sub" id="pp-ytd-sessions">0 sessions</div></div>
     </div>
     <div style="margin-bottom:6px;display:flex;justify-content:space-between;align-items:baseline;">
       <span style="font-size:12px;color:var(--text2);">Private pay as % of total YTD income</span>
@@ -292,7 +304,7 @@
     </div>
   </div>
   <div class="card" style="margin-bottom:18px;">
-    <div class="card-title">Monthly Income — 2026</div>
+    <div class="card-title" style="display:flex;align-items:center;gap:6px;">Monthly Income — <span id="pp-year-pick"></span></div>
     <div style="position:relative;height:160px;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--border);"><canvas id="pp-monthly-chart"></canvas></div>
     <div class="table-wrap"><table><thead><tr><th>Month</th><th>Sessions</th><th>Income</th><th>Avg / Session</th></tr></thead><tbody id="pp-monthly-body"></tbody></table></div>
     <div id="pp-monthly-empty" class="empty" style="display:none;"><div class="empty-icon">◆</div>No private pay sessions yet.</div>
@@ -323,51 +335,86 @@ const fbAuth=firebase.auth();
 fbAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
 
 // ============================================================
-// AUTH — sign in to Firebase (anonymous)
+// AUTH — David's own Firebase account (once per device) + quick PIN
 // ============================================================
-// The PIN screen only gated the UI locally — it never told Firebase
-// anything, so every read/write was going out unauthenticated. If the
-// database rules require auth (or get locked down to require it), that
-// read fails, the error was swallowed, and the dashboard just rendered
-// its empty defaults: 0 hours, $0, 0.0%, with nothing visible saying why.
-// This signs in (silently, once) before any data read so rules requiring
-// auth != null actually pass.
-let _authReady=null;
-function ensureAuth(){
-  if(_authReady)return _authReady;
-  _authReady=new Promise((resolve,reject)=>{
-    if(fbAuth.currentUser){resolve(fbAuth.currentUser);return}
-    const unsub=fbAuth.onAuthStateChanged(user=>{
-      if(user){unsub();resolve(user)}
-    });
-    fbAuth.signInAnonymously().catch(err=>{unsub();reject(err)});
-  });
-  return _authReady;
+// The database answers only to David's account: its rules are locked to his
+// uid (12/2026). Before that, the page signed in anonymously, which let any
+// anonymous visitor through. Sign-in persists on each device (LOCAL), so day
+// to day it is still just the PIN; the PIN is a screen lock, not the security.
+let _authUser=null,_booted=false;
+function ensureAuth(){return _authUser?Promise.resolve(_authUser):Promise.reject({code:'auth/not-signed-in'})}
+function loginStep(step){
+  document.getElementById('login-wait').style.display='none';
+  document.getElementById('login-account').style.display=step==='account'?'block':'none';
+  document.getElementById('login-pin-wrap').style.display=step==='pin'?'block':'none';
+  const err=document.getElementById('login-error');err.textContent='';err.style.color='';
+  document.getElementById('login-screen').classList.add('show');
+  setTimeout(()=>{const f=document.getElementById(step==='account'?'login-email':'login-pin');if(f)f.focus()},100);
 }
-
+function unlock(){
+  sessionStorage.setItem('lcsw_auth','1');
+  document.getElementById('login-screen').classList.remove('show');
+  if(!_booted){_booted=true;boot();}
+}
+function authErrMsg(e){
+  const c=(e&&e.code)||'';
+  if(['auth/wrong-password','auth/invalid-credential','auth/invalid-login-credentials','auth/user-not-found','auth/invalid-email'].includes(c))return"That email and password didn't match.";
+  if(c==='auth/too-many-requests')return'Too many tries. Wait a few minutes, or reset your password below.';
+  if(c==='auth/network-request-failed')return'No connection. Check your internet and try again.';
+  return'Sign-in failed ('+(c||'unknown error')+').';
+}
+async function doAccountLogin(){
+  const email=document.getElementById('login-email').value.trim();const pw=document.getElementById('login-password').value;
+  const err=document.getElementById('login-error');err.style.color='';
+  if(!email||!pw){err.textContent='Enter your email and password.';return}
+  err.textContent='';const btn=document.getElementById('login-account-btn');btn.disabled=true;btn.textContent='Signing in…';
+  try{await fbAuth.signInWithEmailAndPassword(email,pw);document.getElementById('login-password').value='';}
+  catch(e){err.textContent=authErrMsg(e)}
+  finally{btn.disabled=false;btn.textContent='Sign in'}
+}
+async function sendReset(){
+  const email=document.getElementById('login-email').value.trim();const err=document.getElementById('login-error');
+  if(!email){err.style.color='';err.textContent='Type your email above first, then tap this again.';return}
+  try{await fbAuth.sendPasswordResetEmail(email);err.style.color='var(--green)';err.textContent='Reset link sent. Check your email.';}
+  catch(e){err.style.color='';err.textContent="Couldn't send the reset email ("+((e&&e.code)||'error')+').'}
+}
 function doLogin(){
   const pin=document.getElementById('login-pin').value.trim();
-  const errEl=document.getElementById('login-error');
-  if(pin==='1614'){
-    sessionStorage.setItem('lcsw_auth','1');
-    document.getElementById('login-screen').classList.remove('show');
-    boot();
-  }else{
-    errEl.textContent='Incorrect code. Please try again.';
-    document.getElementById('login-pin').value='';
-  }
+  if(pin==='1614'){unlock();}
+  else{document.getElementById('login-error').textContent='Incorrect code. Please try again.';document.getElementById('login-pin').value='';}
 }
-
+function signOutTracker(){
+  if(!confirm("Sign out of the tracker on this device?\n\nYou'll need your email and password to get back in."))return;
+  sessionStorage.removeItem('lcsw_auth');try{fbRef.off()}catch(e){}
+  fbAuth.signOut().then(()=>location.reload());
+}
 document.addEventListener('keydown',e=>{
-  if(e.key==='Enter'&&document.getElementById('login-screen').classList.contains('show'))doLogin();
+  if(e.key==='Enter'&&document.getElementById('login-screen').classList.contains('show')&&document.getElementById('login-pin-wrap').style.display==='block')doLogin();
+});
+fbAuth.onAuthStateChanged(user=>{
+  if(user&&user.isAnonymous){fbAuth.signOut();return} // leftover anonymous session from the old page: drop it
+  _authUser=user||null;
+  if(!user){if(_booted){location.reload();return}loginStep('account');return}
+  if(sessionStorage.getItem('lcsw_auth')==='1'){unlock();return}
+  if(document.getElementById('login-account').style.display==='block'){unlock();return} // just typed the password: skip the PIN
+  loginStep('pin');
 });
 
-if(sessionStorage.getItem('lcsw_auth')==='1'){
-  document.getElementById('login-screen').classList.remove('show');
-  boot();
-}else{
-  document.getElementById('login-screen').classList.add('show');
-  setTimeout(()=>document.getElementById('login-pin').focus(),100);
+// ============================================================
+// YEARS — nothing is pinned to one calendar year
+// ============================================================
+function curYear(){return String(new Date().getFullYear())}
+function curMonth(){return localDateStr().slice(0,7)}
+function yearMonths(y){return Array.from({length:12},(_,i)=>y+'-'+String(i+1).padStart(2,'0'))}
+function dataYears(){const ys=new Set(load(KEYS.sessions).map(s=>(s.date||'').slice(0,4)).filter(y=>/^\d{4}$/.test(y)));ys.add(curYear());return[...ys].sort().reverse()}
+const _yearView={dash:'',pp:'',nc:''};
+function viewYear(k){return _yearView[k]||curYear()}
+// Shows the year as plain text, or a small picker once there is more than one year of sessions.
+function yearPick(k,renderFn){
+  const el=document.getElementById(k+'-year-pick');if(!el)return;
+  const ys=dataYears();const y=viewYear(k);
+  if(ys.length<2){el.textContent=y;return}
+  el.innerHTML='<select class="year-select" aria-label="Year" onchange="_yearView.'+k+'=this.value;'+renderFn+'()">'+ys.map(v=>'<option value="'+v+'"'+(v===y?' selected':'')+'>'+v+'</option>').join('')+'</select>';
 }
 
 // ============================================================
@@ -440,21 +487,22 @@ function closeModal(id){document.getElementById(id).classList.remove('open')}
 // DASHBOARD
 // ============================================================
 function renderDashboard(){
-  const sessions=load(KEYS.sessions);const supervision=load(KEYS.supervision);const now=new Date();const monthStr=now.toISOString().slice(0,7);const monthName=now.toLocaleString('default',{month:'long',year:'numeric'});
+  yearPick('dash','renderDashboard');
+  const sessions=load(KEYS.sessions);const supervision=load(KEYS.supervision);const now=new Date();const monthStr=curMonth();const monthName=now.toLocaleString('default',{month:'long',year:'numeric'});
   document.getElementById('dash-date').textContent=now.toLocaleDateString('en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
   const clinHrs=sessions.reduce((a,s)=>a+(parseFloat(s.hours)||0),0);const supHrs=supervision.reduce((a,s)=>a+(parseFloat(s.hours)||0),0);
   document.getElementById('d-clinical-hrs').textContent=clinHrs;document.getElementById('d-clinical-bar').style.width=Math.min(100,(clinHrs/3000)*100)+'%';document.getElementById('d-clinical-pct').textContent=((clinHrs/3000)*100).toFixed(1)+'% complete';
   document.getElementById('d-sup-hrs').textContent=supHrs;document.getElementById('d-sup-bar').style.width=Math.min(100,(supHrs/100)*100)+'%';document.getElementById('d-sup-pct').textContent=((supHrs/100)*100).toFixed(1)+'% complete';
   const thisMonth=sessions.filter(s=>s.date&&s.date.startsWith(monthStr)&&s.type==='clinical');
   document.getElementById('d-month-sessions').textContent=thisMonth.length;document.getElementById('d-month-label').textContent=monthName;document.getElementById('d-month-income').textContent='$'+thisMonth.reduce((a,s)=>a+(parseFloat(s.fee)||0),0).toLocaleString();
-  const months=['2026-01','2026-02','2026-03','2026-04','2026-05','2026-06','2026-07','2026-08','2026-09','2026-10','2026-11','2026-12'];const mnames=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const months=yearMonths(viewYear('dash'));const mnames=['January','February','March','April','May','June','July','August','September','October','November','December'];
   let rows='';months.forEach((m,i)=>{const ms=sessions.filter(s=>s.date&&s.date.startsWith(m)&&s.type==='clinical');if(!ms.length)return;const ip=ms.filter(s=>s.method==='IP').length;const v=ms.filter(s=>s.method==='V').length;const inc=ms.reduce((a,s)=>a+(parseFloat(s.fee)||0),0);rows+=`<tr${m===monthStr?' style="background:rgba(79,142,247,0.05)"':''}><td style="color:var(--text)">${mnames[i]}</td><td>${ip||'\u2014'}</td><td>${v||'\u2014'}</td><td>${ms.length}</td><td style="font-family:var(--mono)">$${inc.toLocaleString()}</td></tr>`});
   document.getElementById('d-monthly-body').innerHTML=rows;
   // Monthly income bar chart
   const chartCanvas=document.getElementById('monthly-income-chart');
   if(chartCanvas&&typeof Chart!=='undefined'){
     if(window._monthlyIncomeChart)window._monthlyIncomeChart.destroy();
-    const chartMonths=['2026-01','2026-02','2026-03','2026-04','2026-05','2026-06','2026-07','2026-08','2026-09','2026-10','2026-11','2026-12'];
+    const chartMonths=yearMonths(viewYear('dash'));
     const chartLabels=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     const chartData=chartMonths.map(m=>sessions.filter(s=>s.date&&s.date.startsWith(m)&&s.type==='clinical').reduce((a,s)=>a+(parseFloat(s.fee)||0),0));
     const bgColors=chartMonths.map(m=>m===monthStr?'rgba(79,142,247,0.85)':'rgba(79,142,247,0.25)');
@@ -529,7 +577,7 @@ function saveEditSession(){const id=document.getElementById('es-id').value;const
 // ============================================================
 // EXPORT
 // ============================================================
-function exportExcel(){const sessions=load(KEYS.sessions).sort((a,b)=>(b.date||'').localeCompare(a.date||''));if(!sessions.length){toast('No sessions to export',true);return}const wb=XLSX.utils.book_new();const masterRows=sessions.map(s=>({Date:fmtDate(s.date),Client:s.name||'',Agency:s.agency||'',Hours:parseFloat(s.hours)||0,Fee:parseFloat(s.fee)||0,Method:s.method||'',Type:s.type||'',Insurance:s.insurance||'',Description:s.desc||''}));const totalHrs=sessions.reduce((a,s)=>a+(parseFloat(s.hours)||0),0);const totalFee=sessions.reduce((a,s)=>a+(parseFloat(s.fee)||0),0);masterRows.push({});masterRows.push({Date:'TOTALS',Client:'',Agency:'',Hours:totalHrs,Fee:totalFee,Method:'',Type:'',Insurance:'',Description:''});const ws=XLSX.utils.json_to_sheet(masterRows);ws['!cols']=[{wch:12},{wch:22},{wch:10},{wch:7},{wch:9},{wch:8},{wch:12},{wch:10},{wch:32}];XLSX.utils.book_append_sheet(wb,ws,'Master Log');const months=[...new Set(sessions.map(s=>(s.date||'').slice(0,7)))].sort();const mnames={'01':'January','02':'February','03':'March','04':'April','05':'May','06':'June','07':'July','08':'August','09':'September','10':'October','11':'November','12':'December'};months.forEach(m=>{const ms=sessions.filter(s=>(s.date||'').startsWith(m));if(!ms.length)return;const[y,mo]=m.split('-');const rows=ms.map(s=>({Date:fmtDate(s.date),Client:s.name||'',Agency:s.agency||'',Hours:parseFloat(s.hours)||0,Fee:parseFloat(s.fee)||0,Method:s.method||'',Description:s.desc||''}));rows.push({});rows.push({Date:'TOTALS',Hours:ms.reduce((a,s)=>a+(parseFloat(s.hours)||0),0),Fee:ms.reduce((a,s)=>a+(parseFloat(s.fee)||0),0)});const wm=XLSX.utils.json_to_sheet(rows);XLSX.utils.book_append_sheet(wb,wm,(mnames[mo]||mo)+' '+y)});XLSX.writeFile(wb,'LCSW_Master_Log_2026.xlsx');toast('Downloaded')}
+function exportExcel(){const sessions=load(KEYS.sessions).sort((a,b)=>(b.date||'').localeCompare(a.date||''));if(!sessions.length){toast('No sessions to export',true);return}const wb=XLSX.utils.book_new();const masterRows=sessions.map(s=>({Date:fmtDate(s.date),Client:s.name||'',Agency:s.agency||'',Hours:parseFloat(s.hours)||0,Fee:parseFloat(s.fee)||0,Method:s.method||'',Type:s.type||'',Insurance:s.insurance||'',Description:s.desc||''}));const totalHrs=sessions.reduce((a,s)=>a+(parseFloat(s.hours)||0),0);const totalFee=sessions.reduce((a,s)=>a+(parseFloat(s.fee)||0),0);masterRows.push({});masterRows.push({Date:'TOTALS',Client:'',Agency:'',Hours:totalHrs,Fee:totalFee,Method:'',Type:'',Insurance:'',Description:''});const ws=XLSX.utils.json_to_sheet(masterRows);ws['!cols']=[{wch:12},{wch:22},{wch:10},{wch:7},{wch:9},{wch:8},{wch:12},{wch:10},{wch:32}];XLSX.utils.book_append_sheet(wb,ws,'Master Log');const months=[...new Set(sessions.map(s=>(s.date||'').slice(0,7)))].sort();const mnames={'01':'January','02':'February','03':'March','04':'April','05':'May','06':'June','07':'July','08':'August','09':'September','10':'October','11':'November','12':'December'};months.forEach(m=>{const ms=sessions.filter(s=>(s.date||'').startsWith(m));if(!ms.length)return;const[y,mo]=m.split('-');const rows=ms.map(s=>({Date:fmtDate(s.date),Client:s.name||'',Agency:s.agency||'',Hours:parseFloat(s.hours)||0,Fee:parseFloat(s.fee)||0,Method:s.method||'',Description:s.desc||''}));rows.push({});rows.push({Date:'TOTALS',Hours:ms.reduce((a,s)=>a+(parseFloat(s.hours)||0),0),Fee:ms.reduce((a,s)=>a+(parseFloat(s.fee)||0),0)});const wm=XLSX.utils.json_to_sheet(rows);XLSX.utils.book_append_sheet(wb,wm,(mnames[mo]||mo)+' '+y)});XLSX.writeFile(wb,'LCSW_Master_Log_'+localDateStr()+'.xlsx');toast('Downloaded')}
 
 // ============================================================
 // CLIENT DROPDOWN
@@ -544,23 +592,10 @@ function mcSessionFields(agency){const mc=agency==='MC';['s-mc-client-wrap','s-m
 // ============================================================
 let currentInvAgency='SMS';
 function switchInvoice(agency,el){currentInvAgency=agency;document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');const rb=document.getElementById('sms-rate-btn');if(rb)rb.style.display=agency==='SMS'?'block':'none';const _pw=document.getElementById('sms-pdf-wrap');if(_pw)_pw.style.display=agency==='SMS'?'block':'none';renderInvoice()}
-function smsRateUpdate(){
-  const cutoff='2026-07-01';
-  const clients=load(KEYS.clients);
-  const sessions=load(KEYS.sessions);
-  const ac=clients.filter(c=>c.agency==='SMS'&&parseFloat(c.rate)===40);
-  const as=sessions.filter(s=>s.agency==='SMS'&&(s.date||'')>=cutoff&&parseFloat(s.fee)===40);
-  if(!ac.length&&!as.length){toast('Nothing to update — no $40 SMS records from July 1+ found');return;}
-  if(!confirm('Update SMS rate $40 → $45?\n\n• '+ac.length+' client'+(ac.length!==1?'s':'')+' (rate field)\n• '+as.length+' session'+(as.length!==1?'s':'')+' from July 1 onward\n\nSessions before July 1 stay at $40.'))return;
-  save(KEYS.clients,clients.map(c=>c.agency==='SMS'&&parseFloat(c.rate)===40?{...c,rate:45}:c));
-  save(KEYS.sessions,sessions.map(s=>s.agency==='SMS'&&(s.date||'')>=cutoff&&parseFloat(s.fee)===40?{...s,fee:45}:s));
-  toast('Updated: '+ac.length+' client'+(ac.length!==1?'s':'')+' + '+as.length+' session'+(as.length!==1?'s':'')+' → $45');
-  renderClients();renderDashboard();renderInvoice();
-}
 function saveInvDates(){const agency=currentInvAgency;const due=document.getElementById('inv-due').value;const start=document.getElementById('inv-start').value;const saved=(_db.inv_dates||{});saved[agency]={due,start};_db.inv_dates=saved;fbRef.child('inv_dates').set(saved);toast('Dates saved');renderInvoice()}
 
 function renderInvoice(){
-  const agency=currentInvAgency;const month=document.getElementById('inv-month')?.value||'2026-03';const saved=(_db.inv_dates||{});const agDates=saved[agency]||{};
+  const agency=currentInvAgency;const month=document.getElementById('inv-month')?.value||curMonth();const saved=(_db.inv_dates||{});const agDates=saved[agency]||{};
   const dueInput=document.getElementById('inv-due');const startInput=document.getElementById('inv-start');const dueLabel=document.getElementById('inv-due-label');const startLabel=document.getElementById('inv-start-label');
   if(dueInput)dueInput.value=agDates.due||'';if(startInput)startInput.value=agDates.start||'';if(dueLabel)dueLabel.textContent=({SMS:'SMS',MC:'MindClub'}[agency]||agency)+' Due Date';if(startLabel)startLabel.textContent='Billing Start';
   const agNames={SMS:'Safe Mind Space',MC:'MindClub'};document.getElementById('inv-agency-name').textContent=agNames[agency]||agency;
@@ -837,8 +872,8 @@ function renderNewClients(){
   const sessions=load(KEYS.sessions);
   const clients=load(KEYS.clients);
   const now=new Date();
-  const year=now.getFullYear();
-  const currentMonth=now.getMonth();
+  const year=+viewYear('nc');
+  const currentMonth=String(year)===curYear()?now.getMonth():-1; // only highlight 'Current' in this year
 
   // Build first-session-date map per client (track session id too).
   // Only count true client-facing sessions: exclude type 'training' and anything
@@ -873,7 +908,7 @@ function renderNewClients(){
   // Render rows
   const ytd=byMonth.reduce((s,m)=>s+m.length,0);
   document.getElementById('nc-ytd-count').textContent=ytd;
-  document.getElementById('nc-ytd-year').textContent=year;
+  yearPick('nc','renderNewClients');
   const container=document.getElementById('nc-months');
   const empty=document.getElementById('nc-empty');
   if(ytd===0){container.innerHTML='';empty.style.display='block';return}
@@ -1003,7 +1038,7 @@ function renderReferrals(){
   const ppClients=active.filter(c=>c.agency==='ME');
   const total=active.length;
   document.getElementById('src-total').textContent=total;
-  document.getElementById('src-agency-count').textContent=agencyClients.length;
+  document.getElementById('src-agency-count').textContent=agencyClients.length;const _sas=document.getElementById('src-agency-sub');if(_sas)_sas.textContent=[...new Set(agencyClients.map(c=>c.agency))].sort().join(' · ')||'none active';
   document.getElementById('src-pp-count').textContent=ppClients.length;
 
   const agencies=[
@@ -1045,11 +1080,11 @@ function renderReferrals(){
 // STATISTICS
 // ============================================================
 function renderStatistics(){
-  const sessions=load(KEYS.sessions);const clients=load(KEYS.clients);const now=new Date();const monthStr=now.toISOString().slice(0,7);
+  const sessions=load(KEYS.sessions);const clients=load(KEYS.clients);const now=new Date();const monthStr=curMonth();
   const day=now.getDay();const diff=day===0?-6:1-day;const mon=new Date(now);mon.setDate(now.getDate()+diff);mon.setHours(0,0,0,0);const sun=new Date(mon);sun.setDate(mon.getDate()+6);const monStr=localDateStr(mon);const sunStr=localDateStr(sun);
-  const totalYTD=sessions.filter(s=>(s.date||'').startsWith('2026')&&s.type==='clinical').length;const earnedYTD=sessions.filter(s=>(s.date||'').startsWith('2026')&&s.type==='clinical'&&parseFloat(s.fee)>0).reduce((a,s)=>a+(parseFloat(s.fee)||0),0);
+  const totalYTD=sessions.filter(s=>(s.date||'').startsWith(curYear())&&s.type==='clinical').length;const earnedYTD=sessions.filter(s=>(s.date||'').startsWith(curYear())&&s.type==='clinical'&&parseFloat(s.fee)>0).reduce((a,s)=>a+(parseFloat(s.fee)||0),0);
   const weekSessions=sessions.filter(s=>s.date&&s.type==='clinical'&&parseFloat(s.fee)>0&&s.date>=monStr&&s.date<=sunStr).length;const weekEarned=sessions.filter(s=>s.date&&s.type==='clinical'&&parseFloat(s.fee)>0&&s.date>=monStr&&s.date<=sunStr).reduce((a,s)=>a+(parseFloat(s.fee)||0),0);
-  document.getElementById('stats-boxes').innerHTML=`<div style="grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:12px;"><div class="stat-box"><div class="label">Sessions YTD</div><div class="value" style="color:var(--red)">${totalYTD}</div><div class="sub">in 2026</div></div><div class="stat-box"><div class="label">Earned YTD</div><div class="value" style="color:var(--green)">$${earnedYTD.toLocaleString()}</div><div class="sub">in 2026</div></div></div><div style="grid-column:1/-1;height:1px;background:var(--border);margin:2px 0;"></div><div style="grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:12px;"><div class="stat-box"><div class="label">Sessions This Week</div><div class="value" style="color:var(--accent)">${weekSessions}</div><div class="sub">Mon \u2014 Sun</div></div><div class="stat-box"><div class="label">Earned This Week</div><div class="value" style="color:var(--green)">$${weekEarned.toLocaleString()}</div><div class="sub">Mon \u2014 Sun</div></div></div>`;
+  document.getElementById('stats-boxes').innerHTML=`<div style="grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:12px;"><div class="stat-box"><div class="label">Sessions YTD</div><div class="value" style="color:var(--red)">${totalYTD}</div><div class="sub">in ${curYear()}</div></div><div class="stat-box"><div class="label">Earned YTD</div><div class="value" style="color:var(--green)">$${earnedYTD.toLocaleString()}</div><div class="sub">in ${curYear()}</div></div></div><div style="grid-column:1/-1;height:1px;background:var(--border);margin:2px 0;"></div><div style="grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:12px;"><div class="stat-box"><div class="label">Sessions This Week</div><div class="value" style="color:var(--accent)">${weekSessions}</div><div class="sub">Mon \u2014 Sun</div></div><div class="stat-box"><div class="label">Earned This Week</div><div class="value" style="color:var(--green)">$${weekEarned.toLocaleString()}</div><div class="sub">Mon \u2014 Sun</div></div></div>`;
   // Combined weekly sessions + income chart (past 12 weeks)
   if(window._weeklyIncomeChart){window._weeklyIncomeChart.destroy();window._weeklyIncomeChart=null;}
   const weekCanvas=document.getElementById('weekly-sessions-chart');
@@ -1142,8 +1177,9 @@ window.addEventListener('hashchange',openFromHash);
 function savePPGoal(){const goal=parseInt(document.getElementById('pp-goal-input').value)||10;_db.pp_goal=goal;fbRef.child('pp_goal').set(goal);toast('Goal saved');renderPrivatePay()}
 
 function renderPrivatePay(){
+  yearPick('pp','renderPrivatePay');const _ppy=document.getElementById('pp-ytd-year');if(_ppy)_ppy.textContent=curYear();
   const sessions=load(KEYS.sessions);const clients=load(KEYS.clients);
-  const now=new Date();const monthStr=now.toISOString().slice(0,7);
+  const now=new Date();const monthStr=curMonth();
   const day=now.getDay();const diff=day===0?-6:1-day;const mon=new Date(now);mon.setDate(now.getDate()+diff);mon.setHours(0,0,0,0);const sun=new Date(mon);sun.setDate(mon.getDate()+6);const monStr=localDateStr(mon);const sunStr=localDateStr(sun);
 
   // Goal elements removed — skip
@@ -1160,19 +1196,19 @@ function renderPrivatePay(){
   const meSessions=sessions.filter(s=>s.agency==='ME'&&s.type==='clinical');
   const weekMe=meSessions.filter(s=>s.date&&s.date>=monStr&&s.date<=sunStr);
   const monthMe=meSessions.filter(s=>(s.date||'').startsWith(monthStr));
-  const ytdMe=meSessions.filter(s=>(s.date||'').startsWith('2026'));
+  const ytdMe=meSessions.filter(s=>(s.date||'').startsWith(curYear()));
   const sum=arr=>arr.reduce((a,s)=>a+(parseFloat(s.fee)||0),0);
   document.getElementById('pp-week-income').textContent='$'+sum(weekMe).toLocaleString();document.getElementById('pp-week-sessions').textContent=weekMe.length+' session'+(weekMe.length!==1?'s':'');
   document.getElementById('pp-month-income').textContent='$'+sum(monthMe).toLocaleString();document.getElementById('pp-month-sessions').textContent=monthMe.length+' session'+(monthMe.length!==1?'s':'');
   document.getElementById('pp-ytd-income').textContent='$'+sum(ytdMe).toLocaleString();document.getElementById('pp-ytd-sessions').textContent=ytdMe.length+' session'+(ytdMe.length!==1?'s':'');
 
   // % of total income bar
-  const totalYTD=sessions.filter(s=>(s.date||'').startsWith('2026')&&s.type==='clinical').reduce((a,s)=>a+(parseFloat(s.fee)||0),0);
+  const totalYTD=sessions.filter(s=>(s.date||'').startsWith(curYear())&&s.type==='clinical').reduce((a,s)=>a+(parseFloat(s.fee)||0),0);
   const meYTD=sum(ytdMe);const agencyYTD=totalYTD-meYTD;const incPct=totalYTD?Math.round((meYTD/totalYTD)*100):0;
   document.getElementById('pp-pct-label').textContent=incPct+'%';document.getElementById('pp-income-bar').style.width=incPct+'%';document.getElementById('pp-bar-me').textContent=meYTD.toLocaleString();document.getElementById('pp-bar-agency').textContent=agencyYTD.toLocaleString();
 
   // Monthly breakdown + chart
-  const months=['2026-01','2026-02','2026-03','2026-04','2026-05','2026-06','2026-07','2026-08','2026-09','2026-10','2026-11','2026-12'];
+  const months=yearMonths(viewYear('pp'));
   const mnames=['January','February','March','April','May','June','July','August','September','October','November','December'];
   let rows='';let hasAny=false;
   months.forEach((m,i)=>{const ms=meSessions.filter(s=>(s.date||'').startsWith(m));if(!ms.length)return;hasAny=true;const inc=sum(ms);const avg=ms.length?Math.round(inc/ms.length):0;rows+=`<tr${m===monthStr?' style="background:rgba(56,201,142,0.05)"':''}><td style="color:var(--text)">${mnames[i]}</td><td style="font-family:var(--mono)">${ms.length}</td><td style="font-family:var(--mono);color:var(--green)">$${inc.toLocaleString()}</td><td style="font-family:var(--mono);color:var(--text2)">$${avg}</td></tr>`;});
@@ -1207,6 +1243,8 @@ function populateMonthDropdowns(){
   invSel.innerHTML=opts;
   if(logMonth)logSel.value=logMonth;
   invSel.value=invMonth||cur;
+  const agSel=document.getElementById('agency-month-select');
+  if(agSel){const keep=agSel._initialized?agSel.value:cur;agSel.innerHTML=opts+'<option value="all">All Time</option>';agSel.value=keep;agSel._initialized=true;}
 }
 function _mcParse(s){const p=(s||'').split('-');return new Date(+p[0],(+p[1]||1)-1,(+p[2]||1));}
 function _mcMD(d){return (d.getMonth()+1)+'/'+d.getDate();}
